@@ -37,6 +37,10 @@ spec:
         app.kubernetes.io/component: redis
     spec:
       serviceAccountName: {{ include "demo-app.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: redis
         image: {{ include "demo-app.image" (merge (dict "registry" $.Values.imageRegistry) .Values.redis.image) | quote }}

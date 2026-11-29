@@ -90,10 +90,16 @@ helm upgrade --install descheduler descheduler/descheduler \
   --set kind=CronJob \
   --set schedule="*/2 * * * *" \
   --set image.tag=v0.36.0 \
+  --set resources.requests.cpu=100m \
+  --set resources.requests.memory=128Mi \
+  --set resources.limits.cpu=300m \
+  --set resources.limits.memory=256Mi \
   --set-json 'deschedulerPolicy={"profiles":[{"name":"default","pluginConfig":[{"name":"HighNodeUtilization","args":{"thresholds":{"cpu":20,"memory":20,"pods":20}}},{"name":"DefaultEvictor","args":{"ignorePvcPods":true}}],"plugins":{"balance":{"enabled":["HighNodeUtilization"]}}}]}'
 ```
 
 > **Почему CronJob, а не Deployment.** Descheduler — это периодическая «уборка», а не постоянно работающий сервис: он отработал, выселил поды и завершился. Запуск CronJob'ем каждые 2 минуты — стандартный режим из официального чарта. Демо-стенду этого достаточно, а в проде интервал подбирайте так, чтобы не гонять лишние eviction'ы и не нагружать API-сервер.
+
+> **Зачем понижать requests descheduler'а.** Чарт по умолчанию просит `cpu: 500m`, а под CronJob'а создаётся с `priorityClassName: system-cluster-critical`. На ноде 2 vCPU (allocatable ≈ 1.9 CPU), где уже стоят мониторинг, KEDA и демо-приложение, свободных 500m нет — планировщик не может поставить под descheduler'а и **вытесняет (preempt) демо-поды**: load-generator перезапускается и его цикл нагрузки начинается с нуля, а redis переезжает. С `requests.cpu: 100m` под влезает без вытеснений: сам descheduler за прогон потребляет десятки millicore.
 
 > **Нюанс про MostAllocated.** Чтобы уплотнение было устойчивым, kube-scheduler должен ставить поды по стратегии `NodeResourcesFit` + `MostAllocated` (жадно заполнять ноды), иначе выселенные поды планировщик разложит обратно по принципу «поровну» (`LeastAllocated`). В Yandex Managed K8s конфиг kube-scheduler провайдер не меняет — там LeastAllocated по умолчанию. Поэтому в демо descheduler работает в связке со scale-down'ом CA: он освобождает ноды, а CA их удаляет, не дожидаясь идеальной упаковки.
 
@@ -116,6 +122,19 @@ helm upgrade --install descheduler descheduler/descheduler \
 ```bash
 helm install demo ./chart
 ```
+
+> **Если образы в GHCR приватные.** Пакеты GHCR приватные по умолчанию, а у нод кластера нет доступа к ним — поды уходят в `ImagePullBackOff`. Варианты: открыть пакеты (Packages → Visibility → Public) либо собрать образы самим и передать реестр чарту:
+>
+> ```bash
+> for app in business-app node-agent worker cron-job load-generator; do
+>   docker build -t <registry>/$app:1.0.0 ./apps/$app && docker push <registry>/$app:1.0.0
+> done
+> kubectl create secret docker-registry regcred --docker-server=<registry> \
+>   --docker-username=<user> --docker-password=<github-token>
+> helm install demo ./chart --set imageRegistry=<registry> --set 'imagePullSecrets[0].name=regcred'
+> ```
+>
+> В `manifests/keda/load-generator.yaml` образ тоже указан явно — в нём реестр нужно заменить отдельно.
 
 ### Шаг 4. Подключите KEDA-триггер по RPS
 
@@ -155,6 +174,7 @@ kubectl apply -f manifests/keda/vmservicescrape.yaml
 Инфраструктура поднимается Terraform'ом — детали в [INFRASTRUCTURE.md](INFRASTRUCTURE.md): Yandex Managed K8s с node group в автоскейлинге (1–5 нод), ноды без публичных IP, NAT-шлюз для исходящего трафика, Traefik. Descheduler ставится вручную через helm CLI (шаг 1).
 
 ```bash
+export YC_TOKEN=$(yc iam create-token)  # провайдер Terraform не читает конфиг yc CLI
 export TF_VAR_folder_id=<folder-id>   # каталог Yandex Cloud, в котором создаётся стенд
 terraform init
 terraform apply
@@ -174,6 +194,10 @@ helm upgrade --install descheduler descheduler/descheduler \
   --set kind=CronJob \
   --set schedule="*/2 * * * *" \
   --set image.tag=v0.36.0 \
+  --set resources.requests.cpu=100m \
+  --set resources.requests.memory=128Mi \
+  --set resources.limits.cpu=300m \
+  --set resources.limits.memory=256Mi \
   --set-json 'deschedulerPolicy={"profiles":[{"name":"default","pluginConfig":[{"name":"HighNodeUtilization","args":{"thresholds":{"cpu":20,"memory":20,"pods":20}}},{"name":"DefaultEvictor","args":{"ignorePvcPods":true}}],"plugins":{"balance":{"enabled":["HighNodeUtilization"]}}}]}'
 ```
 

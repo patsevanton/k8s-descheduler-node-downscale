@@ -54,12 +54,19 @@ Terraform генерирует values-файл `vmks-values.yaml` из шабл�
 - [Helm](https://helm.sh/) >= 3 (для установки VictoriaMetrics K8s Stack)
 - ID каталога, в котором создаётся стенд, — он передаётся в Terraform через
   `TF_VAR_folder_id` (у переменной `folder_id` нет значения по умолчанию)
+- IAM-токен для провайдера `yandex` — он не читает конфиг `yc` CLI, поэтому нужен
+  `YC_TOKEN` (или ключ сервисного аккаунта). Токен живёт 12 часов:
+  `export YC_TOKEN=$(yc iam create-token)`
 - Два свободных статических публичных IP в каталоге: под NAT-шлюз и под
   балансировщик Traefik (квота `vpc.externalStaticAddresses.count`)
+- Квота `compute.ssdDisks.size.<зона>` с запасом под пять нод по 33 ГБ: при
+  исчерпании квоты Cluster Autoscaler не сможет добавить ноды, а создание
+  инстанса вернёт `ResourceExhausted`
 
 ## Запуск
 
 ```bash
+export YC_TOKEN=$(yc iam create-token)   # провайдер Terraform не читает конфиг yc CLI
 export TF_VAR_folder_id=<folder-id>
 terraform init
 terraform apply

@@ -19,6 +19,10 @@ spec:
         app.kubernetes.io/component: business-app
     spec:
       serviceAccountName: {{ include "demo-app.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       terminationGracePeriodSeconds: {{ .Values.businessApp.terminationGracePeriodSeconds }}
       containers:
       - name: app

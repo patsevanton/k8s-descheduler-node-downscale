@@ -123,18 +123,7 @@ helm upgrade --install descheduler descheduler/descheduler \
 helm install demo ./chart
 ```
 
-> **Если образы в GHCR приватные.** Пакеты GHCR приватные по умолчанию, а у нод кластера нет доступа к ним — поды уходят в `ImagePullBackOff`. Варианты: открыть пакеты (Packages → Visibility → Public) либо собрать образы самим и передать реестр чарту:
->
-> ```bash
-> for app in business-app node-agent worker cron-job load-generator; do
->   docker build -t <registry>/$app:1.0.0 ./apps/$app && docker push <registry>/$app:1.0.0
-> done
-> kubectl create secret docker-registry regcred --docker-server=<registry> \
->   --docker-username=<user> --docker-password=<github-token>
-> helm install demo ./chart --set imageRegistry=<registry> --set 'imagePullSecrets[0].name=regcred'
-> ```
->
-> В `manifests/keda/load-generator.yaml` образ тоже указан явно — в нём реестр нужно заменить отдельно.
+Образы публичные: `ghcr.io/patsevanton/k8s-descheduler-node-downscale/<app>:<version>`, теги ставит GitHub Actions по semver-релизу. Путь к реестру задан в `chart/values.yaml` (`imageRegistry`) и в `manifests/keda/load-generator.yaml` — если форкаете репозиторий, замените их на свой реестр и соберите образы сами.
 
 ### Шаг 4. Подключите KEDA-триггер по RPS
 

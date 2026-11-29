@@ -21,10 +21,6 @@ spec:
         spec:
           restartPolicy: {{ .Values.cronJob.restartPolicy }}
           serviceAccountName: {{ include "demo-app.serviceAccountName" . }}
-          {{- with .Values.imagePullSecrets }}
-          imagePullSecrets:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
           containers:
           - name: cron-job
             image: {{ include "demo-app.image" (merge (dict "registry" $.Values.imageRegistry) .Values.cronJob.image) | quote }}

@@ -28,7 +28,7 @@ spec:
     spec:
       containers:
       - name: load-generator
-        image: ghcr.io/patsevanton/k8s-descheduler-node-downscale-one-by-one/load-generator:1.0.0
+        image: ghcr.io/patsevanton/k8s-descheduler-node-downscale/load-generator:1.0.0
         env:
         - name: TARGET_URL
           value: "http://demo-app-business-app:8080/"

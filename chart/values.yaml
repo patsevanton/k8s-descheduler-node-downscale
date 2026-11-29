@@ -4,7 +4,7 @@
 nameOverride: ""
 fullnameOverride: "demo-app"
 
-imageRegistry: ghcr.io/patsevanton/k8s-descheduler-node-downscale-one-by-one
+imageRegistry: ghcr.io/patsevanton/k8s-descheduler-node-downscale
 
 serviceAccount:
   create: true
